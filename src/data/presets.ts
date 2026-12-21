@@ -298,7 +298,7 @@ export const CAMPAIGN_PRESETS: CampaignPreset[] = [
     clocks: [
       { title: 'Talvijuhlan alku', segments: 6, filled: 1, kind: 'Aika' },
       { title: 'Lyhtypuun valo', segments: 5, filled: 1, kind: 'Tavoite' },
-    ]
+    ],
     timeline: [
       {
         day: 1,
