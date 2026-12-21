@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import StoryArcView from './features/story/StoryArcView';
+import HexMapView from './features/world/HexMapView';
+import RelationshipGraph from './features/world/RelationshipGraph';
+import EncounterPlannerView from './features/combat/EncounterPlannerView';
 import {
   BookOpen,
   Compass,
@@ -16,8 +19,6 @@ import {
   Pencil,
   CheckCircle2,
   Circle,
-  Heart,
-  Shield,
   MessageCircle,
   Eye,
   Cpu,
@@ -89,6 +90,7 @@ function buildQuickDialogue(name: string, isFamily: boolean): NpcDialogue {
 export default function App() {
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('campaign');
+  const [worldSubTab, setWorldSubTab] = useState<'overview' | 'map' | 'relationships'>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [presetModalOpen, setPresetModalOpen] = useState(false);
   const [handoutEntity, setHandoutEntity] = useState<Entity | null>(null);
@@ -586,20 +588,14 @@ export default function App() {
   };
 
   // --- Taistelu ---
-  const handleUpdateCombatantHp = async (combatantId: string, delta: number) => {
-    if (!activeCampaign) return;
-    const next = activeCampaign.combatants.map((c) =>
-      c.id === combatantId
-        ? { ...c, hp: Math.max(0, Math.min(c.maxHp, c.hp + delta)) }
-        : c
-    );
-    await db.campaigns.update(activeCampaign.id, { combatants: next, updatedAt: Date.now() });
-  };
-
   const handleUpdatePool = async (field: 'hopePool' | 'fearPool', delta: number) => {
     if (!activeCampaign) return;
     const nextVal = Math.max(0, Math.min(12, activeCampaign[field] + delta));
-    await db.campaigns.update(activeCampaign.id, { [field]: nextVal, updatedAt: Date.now() });
+    const patch =
+      field === 'hopePool'
+        ? { hopePool: nextVal, updatedAt: Date.now() }
+        : { fearPool: nextVal, updatedAt: Date.now() };
+    await db.campaigns.update(activeCampaign.id, patch);
   };
 
   // --- Sisältöapuri (offlineTables + ollamaClient) ---
@@ -1073,7 +1069,33 @@ export default function App() {
 
           {/* 2. MAAILMA */}
           {activeTab === 'world' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
+              {/* Maailman alanavigaatio */}
+              <div className="flex flex-wrap gap-1.5 p-1 rounded-2xl bg-slate-900 border border-slate-800 w-fit">
+                {(
+                  [
+                    { key: 'overview', label: 'Ryhmät & entiteetit' },
+                    { key: 'map', label: 'Heksakartta' },
+                    { key: 'relationships', label: 'Suhdeverkosto' },
+                  ] as const
+                ).map((sub) => (
+                  <button
+                    key={sub.key}
+                    type="button"
+                    onClick={() => setWorldSubTab(sub.key)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+                      worldSubTab === sub.key
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+
+              {worldSubTab === 'overview' && (
+                <div className="space-y-6">
               {/* Ryhmät */}
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -1210,6 +1232,23 @@ export default function App() {
                   })}
                 </div>
               </section>
+                </div>
+              )}
+
+              {worldSubTab === 'map' && (
+                <HexMapView
+                  campaign={activeCampaign}
+                  onNotify={showToast}
+                  onOpenEntity={(ent) => setHandoutEntity(ent)}
+                />
+              )}
+
+              {worldSubTab === 'relationships' && (
+                <RelationshipGraph
+                  campaign={activeCampaign}
+                  onNotify={showToast}
+                />
+              )}
             </div>
           )}
 
@@ -1259,55 +1298,7 @@ export default function App() {
                 </div>
               </div>
 
-              <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-amber-300 uppercase tracking-wider">
-                  Taisteluseuranta ({activeCampaign.combatants.length})
-                </h3>
-                {activeCampaign.combatants.length === 0 ? (
-                  <p className="text-sm text-slate-400 p-4 rounded-2xl bg-slate-900 border border-slate-800">
-                    Ei aktiivisia hahmoja tässä kampanjassa vielä.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {activeCampaign.combatants.map((c) => (
-                      <div
-                        key={c.id}
-                        className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3"
-                      >
-                        <div>
-                          <p className="font-semibold text-sm">{c.name}</p>
-                          <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">
-                            <span className="flex items-center gap-1 text-emerald-300">
-                              <Heart className="w-3.5 h-3.5" />
-                              {c.hp} / {c.maxHp}
-                            </span>
-                            {c.acOrDifficulty !== undefined && (
-                              <span className="flex items-center gap-1 text-sky-300">
-                                <Shield className="w-3.5 h-3.5" />
-                                {activeCampaign.system === 'daggerheart' ? 'Vaikeus' : 'AC'} {c.acOrDifficulty}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => handleUpdateCombatantHp(c.id, -1)}
-                            className="w-9 h-9 rounded-lg bg-rose-500/20 text-rose-300 font-bold"
-                          >
-                            −1
-                          </button>
-                          <button
-                            onClick={() => handleUpdateCombatantHp(c.id, 1)}
-                            className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
-                          >
-                            +1
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
+              <EncounterPlannerView campaign={activeCampaign} onNotify={showToast} />
             </div>
           )}
 
