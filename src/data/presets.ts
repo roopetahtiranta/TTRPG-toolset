@@ -297,7 +297,7 @@ export const CAMPAIGN_PRESETS: CampaignPreset[] = [
     ],
     clocks: [
       { title: 'Talvijuhlan alku', segments: 6, filled: 1, kind: 'Aika' },
-      { title: 'Lyhtypuun valo', segments: 5, filled: 1, kind: 'Tavoite' },
+      { title: 'Lyhtypuun valo', segments: 6, filled: 1, kind: 'Tavoite' },
     ],
     timeline: [
       {
@@ -550,7 +550,7 @@ export async function createCampaignFromPreset(presetId: string): Promise<string
   });
 
   const relationships: Relationship[] = preset.relationships
-    .map((r) => {
+    .map((r): Relationship | null => {
       const sourceId = entityKeyToId.get(r.sourceKey) ?? factionKeyToId.get(r.sourceKey);
       const targetId = entityKeyToId.get(r.targetKey) ?? factionKeyToId.get(r.targetKey);
       if (!sourceId || !targetId) return null;
